@@ -109,6 +109,9 @@ header p{margin-top:4px;font-size:0.78rem;letter-spacing:0.14em;text-transform:u
 .stat-label{font-size:0.68rem;letter-spacing:0.12em;text-transform:uppercase;color:#6a4a3a;margin-top:4px}
 .btn-restart{width:100%;padding:13px;background:var(--accent);color:#fff;border:none;font-family:'PTSerif',serif;font-size:1rem;cursor:pointer;margin-bottom:8px}
 .btn-restart:hover{background:#a81f40}
+.btn-retry{width:100%;padding:11px;background:var(--learning);color:#fff;border:none;font-family:'PTSerif',serif;font-size:0.9rem;letter-spacing:0.04em;cursor:pointer;margin-bottom:8px}
+.btn-retry:hover:not(:disabled){background:#c0392b}
+.btn-retry:disabled{opacity:0.35;cursor:default}
 .btn-again{width:100%;padding:10px;background:transparent;color:var(--ink);border:1.5px solid var(--ink);font-family:'PTSerif',serif;font-size:0.82rem;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer}
 .btn-again:hover{background:var(--ink);color:var(--paper)}
 /* ── Weekly score ── */
@@ -258,6 +261,7 @@ kbd{display:inline-block;border:1.5px solid var(--ink);padding:1px 6px;font-fami
       <div class="stat-item"><div class="stat-num learn-color" id="stat-learn">0</div><div class="stat-label">Learning</div></div>
       <div class="stat-item"><div class="stat-num skip-color" id="stat-skip">0</div><div class="stat-label">Skipped</div></div>
     </div>
+    <button class="btn-retry" id="btn-retry" onclick="retryMissed()">Retry missed cards</button>
     <button class="btn-restart" onclick="startSession()">Restart Session</button>
     <button class="btn-again" onclick="closeStats()">Review Deck</button>
   </div>
@@ -290,7 +294,7 @@ kbd{display:inline-block;border:1.5px solid var(--ink);padding:1px 6px;font-fami
     <div class="tut-section"><div class="tut-icon">?</div><div><strong>Quiz Mode</strong><p>Shows 4 answer choices instead of flipping. Pick the correct translation — scored automatically.</p></div></div>
     <div class="tut-divider"></div>
     <div class="tut-section"><div class="tut-icon">✓✗</div><div><strong>Self-rating</strong><p>After flipping, tap <em>Know it</em> or <em>Still learning</em>. Keyboard: <kbd>↑</kbd> Know it · <kbd>↓</kbd> Still learning.</p></div></div>
-    <div class="tut-section"><div class="tut-icon">📊</div><div><strong>Session Stats</strong><p>When you reach the last card a summary pops up with your score. Restart or keep reviewing.</p></div></div>
+    <div class="tut-section"><div class="tut-icon">📊</div><div><strong>Session Stats</strong><p>When you reach the last card a summary pops up with your score. Restart all cards, retry only the ones you missed, or keep reviewing.</p></div></div>
     <div class="tut-section"><div class="tut-icon">📅</div><div><strong>Weekly Score</strong><p>Your daily % is saved as a cookie and shown as a bar chart. Toggle off to disable tracking.</p></div></div>
     <div class="tut-divider"></div>
     <div class="tut-section"><div class="tut-icon">↓↑</div><div><strong>Import &amp; Export</strong><p><em>Export</em> saves your deck as a <code>.txt</code> file. <em>Import</em> loads a previously exported file.</p></div></div>
@@ -341,9 +345,12 @@ function shuffleArr(arr) {
   return a;
 }
 
-function startSession() {
+function startSession(indices = null) {
   if (!deck.length) return;
-  let cards = deck.map((c, i) => ({ ...c, deckIdx: i }));
+  // Passing deck indices starts a session with just those cards (used for retrying missed ones).
+  let cards = deck.map((c, i) => ({ ...c, deckIdx: i }))
+                  .filter(c => indices === null || indices.includes(c.deckIdx));
+  if (!cards.length) return;
   if (modes.shuffle) cards = shuffleArr(cards);
   if (modes.reverse) cards = cards.map(c => Math.random() < 0.5
     ? { word: c.trans, trans: c.word, deckIdx: c.deckIdx }
@@ -511,7 +518,17 @@ function showStats() {
   document.getElementById('stat-skip').textContent = skip;
   const pct = session.cards.length ? Math.round(know / session.cards.length * 100) : 0;
   document.getElementById('stats-subtitle').textContent = pct + '% correct — ' + know + ' of ' + session.cards.length + ' cards';
+  const retryBtn = document.getElementById('btn-retry');
+  retryBtn.disabled = learn === 0;
+  retryBtn.textContent = learn ? 'Retry ' + learn + ' missed card' + (learn === 1 ? '' : 's') : 'No missed cards';
   document.getElementById('stats-overlay').classList.add('show');
+}
+function retryMissed() {
+  if (!session) return;
+  const indices = session.cards
+    .filter((c, i) => session.ratings[i] === 'learning')
+    .map(c => c.deckIdx);
+  if (indices.length) startSession(indices);
 }
 function closeStats() {
   document.getElementById('stats-overlay').classList.remove('show');
